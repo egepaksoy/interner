@@ -14,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.egepaksoy.interner.data.Internship
 import com.egepaksoy.interner.data.LogEntry
 import com.egepaksoy.interner.widget.LastEntryWidget
+import com.egepaksoy.interner.widget.ShiftWidget
 import com.egepaksoy.interner.widget.ProgressWidget
 import com.egepaksoy.interner.widget.TodayWidget
 import com.egepaksoy.interner.widget.WeekWidget
@@ -110,6 +111,21 @@ class WidgetTest {
         assertEquals("Ana iniş takımı tekerlek değişimi", view.text(R.id.last_title))
         assertEquals("Hat Bakım · A320", view.text(R.id.last_meta))
         assertEquals("Henüz kayıt yok", show(LastEntryWidget().render(context, empty), 350, 170, "son-kayit-bos").text(R.id.last_title))
+    }
+
+    @Test
+    fun shiftWidget() {
+        val shifts = WidgetData(null, emptyList(), today, mapOf(today to "Gece", today + 1 to "İzin", today + 2 to "Sabah"))
+        val view = show(ShiftWidget().render(context, shifts), 300, 90, "vardiya")
+        assertEquals("Bugün · 13 Kasım, Cuma", view.text(R.id.shift_label))
+        assertEquals("Gece vardiyası", view.text(R.id.shift_today))
+        // İzin günü sıradaki vardiya sayılmaz.
+        assertEquals("Sıradaki: 15 Kasım, Pazar · Sabah vardiyası", view.text(R.id.shift_next))
+        val tomorrow = WidgetData(null, emptyList(), today, mapOf(today + 1 to "Akşam"))
+        val next = show(ShiftWidget().render(context, tomorrow), 300, 90, "vardiya-yarin")
+        assertEquals("Vardiya girilmedi", next.text(R.id.shift_today))
+        assertEquals("Sıradaki: Yarın · Akşam vardiyası", next.text(R.id.shift_next))
+        assertEquals("Sıradaki vardiya yok", show(ShiftWidget().render(context, empty), 300, 90, "vardiya-bos").text(R.id.shift_next))
     }
 
     @Test

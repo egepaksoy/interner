@@ -69,6 +69,24 @@ interface AppDao {
         }
     }
 
+    @Query("SELECT * FROM shifts ORDER BY date")
+    fun shifts(): Flow<List<ShiftDay>>
+
+    @Query("SELECT * FROM shifts ORDER BY date")
+    suspend fun allShifts(): List<ShiftDay>
+
+    @Upsert
+    suspend fun upsert(shift: ShiftDay)
+
+    @Query("DELETE FROM shifts WHERE date = :date")
+    suspend fun deleteShift(date: Long)
+
+    @Upsert
+    suspend fun upsertShifts(shifts: List<ShiftDay>)
+
+    @Query("DELETE FROM shifts")
+    suspend fun clearShifts()
+
     @Insert
     suspend fun insertEntries(entries: List<LogEntry>)
 
@@ -90,6 +108,8 @@ interface AppDao {
         clearEntries()
         clearNotes()
         clearInternship()
+        clearShifts()
+        upsertShifts(data.shifts)
         data.internship?.let { upsert(it.copy(id = 1)) }
         insertEntries(data.entries.map { it.copy(id = 0) })
         insertNotes(data.notes.map { it.copy(id = 0) })
@@ -97,8 +117,8 @@ interface AppDao {
 }
 
 @Database(
-    entities = [LogEntry::class, Note::class, Internship::class],
-    version = 2,
+    entities = [LogEntry::class, Note::class, Internship::class, ShiftDay::class],
+    version = 3,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -112,9 +132,22 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        fun build(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "interner.db")
-                .addMigrations(MIGRATION_1_2)
+        /**
+         * Sürüm 3: vardiyalar ayrı bir takvime taşındı. 1.6'da kayıtlara girilmiş vardiyalar
+         * o günün takvim vardiyası olur, kayıtlardaki eski alan boşaltılır.
+         */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `shifts` (`date` INTEGER NOT NULL, `type` TEXT NOT NULL, PRIMARY KEY(`date`))")
+                db.execSQL("INSERT OR IGNORE INTO `shifts` (`date`, `type`) SELECT `date`, MAX(`shift`) FROM `entries` WHERE `shift` != '' GROUP BY `date`")
+                db.execSQL("UPDATE `entries` SET `shift` = ''")
+            }
+        }
+
+        /** @param name testler uygulamanın kendi dosyasıyla çakışmasın diye değiştirilebilir */
+        fun build(context: Context, name: String = "interner.db"): AppDatabase =
+            Room.databaseBuilder(context, AppDatabase::class.java, name)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }

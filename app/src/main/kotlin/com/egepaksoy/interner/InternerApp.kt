@@ -17,11 +17,11 @@ class InternerApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        // Kayıtlar ya da staj bilgileri her değiştiğinde ana ekran widget'larını güncelle.
+        // Kayıtlar, vardiyalar ya da staj bilgileri her değiştiğinde ana ekran widget'larını güncelle.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             val dao = db.dao()
             dao.normalizeAircraftValues()
-            combine(dao.entries(), dao.internship()) { _, _ -> }
+            combine(dao.entries(), dao.internship(), dao.shifts()) { _, _, _ -> }
                 .drop(1) // ilk değer mevcut durumdur, değişiklik değil
                 .collect { Widgets.updateAll(this@InternerApp) }
         }

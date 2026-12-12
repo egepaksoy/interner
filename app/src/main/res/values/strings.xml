@@ -7,5 +7,7 @@
     <string name="widget_last_label">Son kayıt</string>
     <string name="widget_last_description">En son yazdığın günlük kaydı</string>
     <string name="widget_week_label">Bu hafta</string>
+    <string name="widget_shift_label">Vardiya</string>
+    <string name="widget_shift_description">Bugünkü ve sıradaki vardiyan</string>
     <string name="widget_week_description">Haftanın hangi günlerini yazdığını gösterir</string>
 </resources>

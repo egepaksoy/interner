@@ -112,6 +112,7 @@ private val ShiftColors = mapOf(
     "Sabah" to (Color(0xFFB26A00) to Color(0xFFFFC069)),
     "Akşam" to (Color(0xFFC2410C) to Color(0xFFFDBA74)),
     "Gece" to (Color(0xFF3F3DA8) to Color(0xFFB4B2FF)),
+    "İzin" to (Color(0xFF2E7D32) to Color(0xFF81C784)),
 )
 
 /** Bir vardiyanın vurgu rengi; tanınmayan değerler gri olur. */

@@ -38,6 +38,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_ROUTE = "route"
-        private val ROUTE = Regex("""entry/\d+(\?date=-?\d+)?""")
+        private val ROUTE = Regex("""entry/\d+(\?date=-?\d+)?|shifts""")
     }
 }

@@ -17,6 +17,8 @@ import com.egepaksoy.interner.data.LogEntry
 import com.egepaksoy.interner.data.TR
 import com.egepaksoy.interner.data.computeStats
 import com.egepaksoy.interner.data.dayNumbers
+import com.egepaksoy.interner.data.shiftLabel
+import com.egepaksoy.interner.ui.SHIFTS_ROUTE
 import com.egepaksoy.interner.ui.entryRoute
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,7 +29,13 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 /** Widget'ların çizmek için ihtiyaç duyduğu veri. */
-class WidgetData(val internship: Internship?, val entries: List<LogEntry>, val today: Long)
+class WidgetData(
+    val internship: Internship?,
+    val entries: List<LogEntry>,
+    val today: Long,
+    /** Vardiya takvimi: tarih → vardiya. */
+    val shifts: Map<Long, String> = emptyMap(),
+)
 
 private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -39,6 +47,7 @@ private val weekdayFmt = DateTimeFormatter.ofPattern("EEE", TR)
 object Widgets {
     private val providers = listOf(
         ProgressWidget::class.java, TodayWidget::class.java, LastEntryWidget::class.java, WeekWidget::class.java,
+        ShiftWidget::class.java,
     )
 
     fun updateAll(context: Context) {
@@ -75,7 +84,12 @@ abstract class BaseWidget : AppWidgetProvider() {
         scope.launch {
             try {
                 val dao = (context.applicationContext as InternerApp).db.dao()
-                val data = WidgetData(dao.currentInternship(), dao.allEntries(), LocalDate.now().toEpochDay())
+                val data = WidgetData(
+                    dao.currentInternship(),
+                    dao.allEntries(),
+                    LocalDate.now().toEpochDay(),
+                    dao.allShifts().associate { it.date to it.type },
+                )
                 for (id in ids) manager.updateAppWidget(id, render(context, data, widthDp(manager, id)))
             } finally {
                 pending?.finish()
@@ -203,7 +217,6 @@ class LastEntryWidget : BaseWidget() {
             setTextViewText(R.id.last_title, heading.ifBlank { "Başlıksız kayıt" })
             setTextViewText(R.id.last_work, if (entry.title.isBlank()) "" else entry.work)
             val meta = listOf(
-                entry.shift.takeIf { it.isNotBlank() }?.let { "$it vardiyası" }.orEmpty(),
                 entry.area,
                 entry.aircraft,
             ).filter { it.isNotBlank() }.joinToString(" · ")
@@ -247,5 +260,26 @@ class WeekWidget : BaseWidget() {
                 cell.setOnClickPendingIntent(R.id.cell_root, Widgets.openApp(context, route))
                 addView(R.id.widget_root, cell)
             }
+        }
+}
+
+/** Bugünkü ve sıradaki vardiya; dokununca uygulamada vardiya takvimi açılır. */
+class ShiftWidget : BaseWidget() {
+    override fun render(context: Context, data: WidgetData, widthDp: Int) =
+        RemoteViews(context.packageName, R.layout.widget_shift).apply {
+            val todayDate = LocalDate.ofEpochDay(data.today)
+            setTextViewText(R.id.shift_label, "Bugün · ${todayDate.format(dayMonthFmt)}")
+            setTextViewText(R.id.shift_today, data.shifts[data.today]?.let(::shiftLabel) ?: "Vardiya girilmedi")
+            val next = data.shifts.entries.filter { it.key > data.today && it.value != "İzin" }.minByOrNull { it.key }
+            setTextViewText(
+                R.id.shift_next,
+                if (next == null) {
+                    "Sıradaki vardiya yok"
+                } else {
+                    val day = if (next.key == data.today + 1) "Yarın" else LocalDate.ofEpochDay(next.key).format(dayMonthFmt)
+                    "Sıradaki: $day · ${shiftLabel(next.value)}"
+                },
+            )
+            setOnClickPendingIntent(R.id.widget_root, Widgets.openApp(context, SHIFTS_ROUTE))
         }
 }

@@ -21,8 +21,6 @@ data class Stats(
     val byArea: List<Pair<String, Int>>,
     val byAircraft: List<Pair<String, Int>>,
     val byAta: List<Pair<String, Int>>,
-    /** Vardiya başına kayıt sayısı, Sabah → Akşam → Gece sırasıyla. */
-    val byShift: List<Pair<String, Int>>,
 )
 
 fun computeStats(entries: List<LogEntry>): Stats {
@@ -38,7 +36,6 @@ fun computeStats(entries: List<LogEntry>): Stats {
         byArea = count { it.area },
         byAircraft = count { it.aircraft.uppercase(TR) },
         byAta = count { it.ata },
-        byShift = count { it.shift }.sortedBy { (name, _) -> SHIFTS.indexOf(name).let { i -> if (i < 0) SHIFTS.size else i } },
     )
 }
 
@@ -74,6 +71,7 @@ data class BackupData(
     val internship: Internship?,
     val entries: List<LogEntry>,
     val notes: List<Note>,
+    val shifts: List<ShiftDay> = emptyList(),
 )
 
 object Backup {
@@ -105,9 +103,16 @@ object Backup {
                     put("reference", e.reference)
                     put("hours", e.hours)
                     put("supervisor", e.supervisor)
-                    put("shift", e.shift)
                     put("createdAt", e.createdAt)
                     put("updatedAt", e.updatedAt)
+                })
+            }
+        })
+        put("shifts", JSONArray().apply {
+            data.shifts.forEach { s ->
+                put(JSONObject().apply {
+                    put("date", s.date)
+                    put("type", s.type)
                 })
             }
         })
@@ -149,7 +154,6 @@ object Backup {
                 reference = it.optString("reference"),
                 hours = it.optDouble("hours", 0.0),
                 supervisor = it.optString("supervisor"),
-                shift = it.optString("shift"),
                 createdAt = it.optLong("createdAt"),
                 updatedAt = it.optLong("updatedAt"),
             )
@@ -162,7 +166,13 @@ object Backup {
                 updatedAt = it.optLong("updatedAt"),
             )
         }
-        return BackupData(internship, entries, notes)
+        // 1.6 yedeklerinde vardiya kaydın içindeydi; takvimde karşılığı yoksa oradan alınır.
+        val legacyShifts = root.optJSONArray("entries").objects()
+            .filter { it.optString("shift").isNotBlank() }
+            .map { ShiftDay(it.getLong("date"), it.getString("shift")) }
+        val shifts = (root.optJSONArray("shifts").objects().map { ShiftDay(it.getLong("date"), it.getString("type")) } + legacyShifts)
+            .distinctBy { it.date }
+        return BackupData(internship, entries, notes, shifts)
     }
 
     private fun JSONArray?.objects(): List<JSONObject> =

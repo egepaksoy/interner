@@ -23,7 +23,10 @@ data class LogEntry(
     val reference: String = "",
     val hours: Double = 0.0,
     val supervisor: String = "",
-    /** Sabah / Akşam / Gece ya da boş (vardiya seçilmemiş). Veritabanı sürüm 2'de eklendi. */
+    /**
+     * Yalnızca 1.6 sürümünde kullanıldı (kayda bağlı vardiya). Vardiyalar artık ayrı takvimde
+     * ([ShiftDay]) tutulur; sürüm 3 geçişi buradaki değerleri takvime taşıyıp alanı boşaltır.
+     */
     @ColumnInfo(defaultValue = "")
     val shift: String = "",
     val createdAt: Long = 0,
@@ -59,7 +62,18 @@ val WORK_AREAS = listOf(
     "Eğitim",
 )
 
-val SHIFTS = listOf("Sabah", "Akşam", "Gece")
+/** Vardiya takviminde bir güne girilen vardiya (gün başına bir tane). */
+@Entity(tableName = "shifts")
+data class ShiftDay(
+    @PrimaryKey val date: Long,
+    /** [SHIFT_TYPES] değerlerinden biri. */
+    val type: String,
+)
+
+val SHIFT_TYPES = listOf("Sabah", "Akşam", "Gece", "İzin")
+
+/** "Gece" → "Gece vardiyası", "İzin" → "İzin". */
+fun shiftLabel(type: String): String = if (type == "İzin") type else "$type vardiyası"
 
 val AIRCRAFT_TYPES = listOf("A320", "A321", "B737")
 

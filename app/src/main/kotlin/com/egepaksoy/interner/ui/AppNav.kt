@@ -56,6 +56,10 @@ private const val NO_DATE = Long.MIN_VALUE
 fun entryRoute(id: Long, date: Long? = null): String =
     if (date != null) "entry/$id?date=$date" else "entry/$id"
 
+/** Ana ekranda Vardiya sekmesini açan rota (widget'tan). */
+const val SHIFTS_ROUTE = "shifts"
+private const val SHIFT_TAB = 1
+
 /**
  * @param pendingRoute uygulama dışından (widget) açılması istenen ekran; açılınca
  * [onRouteConsumed] çağrılır.
@@ -68,11 +72,12 @@ fun AppNav(pendingRoute: String? = null, onRouteConsumed: () -> Unit = {}) {
     // Çift dokunuşta ana ekranın da yığından atılmasını önler.
     val back: () -> Unit = { if (nav.previousBackStackEntry != null) nav.popBackStack() }
     val idArg = listOf(navArgument("id") { type = NavType.LongType })
+    var tab by rememberSaveable { mutableIntStateOf(0) }
 
     LaunchedEffect(pendingRoute) {
         if (pendingRoute != null) {
             nav.popBackStack("home", inclusive = false)
-            nav.navigate(pendingRoute)
+            if (pendingRoute == SHIFTS_ROUTE) tab = SHIFT_TAB else nav.navigate(pendingRoute)
             onRouteConsumed()
         }
     }
@@ -90,6 +95,8 @@ fun AppNav(pendingRoute: String? = null, onRouteConsumed: () -> Unit = {}) {
         composable("home") {
             HomeScreen(
                 vm = vm,
+                tab = tab,
+                onTab = { tab = it },
                 onEntry = { nav.navigate(entryRoute(it)) },
                 onNewEntry = { date -> nav.navigate(entryRoute(0, date)) },
                 onNote = { nav.navigate("note/$it") },
@@ -116,6 +123,7 @@ private class Tab(val label: String, val title: String, val icon: Int)
 
 private val tabs = listOf(
     Tab("Günlük", "Staj Günlüğü", R.drawable.ic_calendar),
+    Tab("Vardiya", "Vardiya Takvimi", R.drawable.ic_shift),
     Tab("Notlar", "Notlar", R.drawable.ic_note),
     Tab("Özet", "Özet", R.drawable.ic_chart),
 )
@@ -124,13 +132,15 @@ private val tabs = listOf(
 @Composable
 private fun HomeScreen(
     vm: AppViewModel,
+    tab: Int,
+    onTab: (Int) -> Unit,
     onEntry: (Long) -> Unit,
     onNewEntry: (Long) -> Unit,
     onNote: (Long) -> Unit,
     onInternship: () -> Unit,
 ) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
     val entries by vm.entries.collectAsStateWithLifecycle()
+    val shifts by vm.shifts.collectAsStateWithLifecycle()
     val notes by vm.notes.collectAsStateWithLifecycle()
     val internship by vm.internship.collectAsStateWithLifecycle()
 
@@ -173,7 +183,7 @@ private fun HomeScreen(
                     tabs.forEachIndexed { i, t ->
                         NavigationBarItem(
                             selected = tab == i,
-                            onClick = { tab = i },
+                            onClick = { onTab(i) },
                             icon = { Icon(painterResource(t.icon), contentDescription = null) },
                             label = { Text(t.label) },
                             colors = NavigationBarItemDefaults.colors(
@@ -189,7 +199,7 @@ private fun HomeScreen(
         floatingActionButton = {
             val (label, action) = when (tab) {
                 0 -> "Gün ekle" to { onEntry(0) }
-                1 -> "Not ekle" to { onNote(0) }
+                2 -> "Not ekle" to { onNote(0) }
                 else -> return@Scaffold
             }
             ExtendedFloatingActionButton(
@@ -204,9 +214,11 @@ private fun HomeScreen(
     ) { pad ->
         val e = entries
         val n = notes
+        val s = shifts
         when (tab) {
-            0 -> if (e != null) LogScreen(e, internship, pad, onEntry, onNewEntry, onInternship)
-            1 -> if (n != null) NotesScreen(n, pad, onNote, vm::setPinned)
+            0 -> if (e != null && s != null) LogScreen(e, s, internship, pad, onEntry, onNewEntry, onInternship)
+            SHIFT_TAB -> if (e != null && s != null) ShiftScreen(s, e, pad, vm::setShift, onEntry, onNewEntry)
+            2 -> if (n != null) NotesScreen(n, pad, onNote, vm::setPinned)
             else -> if (e != null) SummaryScreen(vm, e, internship, pad, onInternship)
         }
     }

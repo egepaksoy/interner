@@ -67,7 +67,6 @@ private val columns = listOf(
     Column("Tarih", 116.dp) { e, _ -> LocalDate.ofEpochDay(e.date).format(tableDateFmt) },
     Column("Başlık", 180.dp) { e, _ -> e.title },
     Column("Yapılan işler", 260.dp) { e, _ -> e.work },
-    Column("Vardiya", 76.dp) { e, _ -> e.shift },
     Column("Alan", 140.dp) { e, _ -> e.area },
     Column("Uçak", 70.dp) { e, _ -> e.aircraft },
     Column("ATA", 56.dp) { e, _ -> e.ata.substringBefore(" -") },
@@ -145,6 +144,7 @@ private val weekdays = listOf("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz")
 @Composable
 fun LogCalendar(
     entries: List<LogEntry>,
+    shifts: Map<Long, String>,
     pad: PaddingValues,
     onOpen: (Long) -> Unit,
     onNew: (Long) -> Unit,
@@ -237,7 +237,7 @@ fun LogCalendar(
             }
         } else {
             dayEntries.forEach { entry ->
-                EntryCard(entry, numbers[entry.date] ?: 0) { onOpen(entry.id) }
+                EntryCard(entry, numbers[entry.date] ?: 0, shifts[entry.date]) { onOpen(entry.id) }
             }
             TextButton(onClick = { onNew(selected) }) { Text("Bu güne bir kayıt daha ekle") }
         }

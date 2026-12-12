@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.egepaksoy.interner.data.LogEntry
 import com.egepaksoy.interner.data.Note
+import com.egepaksoy.interner.data.ShiftDay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -122,7 +123,6 @@ class AppFlowTest {
         rule.onNodeWithText("Başlık").performTextInput("Ana iniş takımı tekerlek değişimi")
         rule.onNodeWithText("Yapılan işler")
             .performTextInput("Uçak krikoya alındı, 3 numaralı tekerlek söküldü ve yenisi takıldı.")
-        rule.onNodeWithText("Gece").performScrollTo().performClick()
         rule.onNodeWithText("Hat Bakım").performScrollTo().performClick()
         rule.onNodeWithText("A320").performScrollTo().performClick()
         rule.onNodeWithContentDescription("ATA bölümü listesi").performScrollTo().performClick()
@@ -133,7 +133,6 @@ class AppFlowTest {
         waitForText("1. gün")
         rule.onNodeWithText("Ana iniş takımı tekerlek değişimi").assertIsDisplayed()
         val saved = runBlocking { dao.allEntries() }.single()
-        assertEquals("Gece", saved.shift)
         assertEquals(LocalDate.now().toEpochDay(), saved.date)
         assertEquals("32 - İniş Takımları", saved.ata)
         assertEquals("A320", saved.aircraft)
@@ -155,8 +154,8 @@ class AppFlowTest {
         runBlocking {
             dao.insertEntries(
                 listOf(
-                    LogEntry(date = today - 1, shift = "Sabah", title = "APU yağ seviyesi kontrolü", work = "Servis panelinden seviye okundu, yağ ikmali yapıldı.", area = "Hat Bakım", aircraft = "B737", registration = "TC-XYZ", ata = "49 - APU", hours = 8.0),
-                    LogEntry(date = today - 2, shift = "Gece", title = "Boroskop muayenesi", work = "HPC kademelerinde boroskop ile hasar kontrolü izlendi.", area = "C-Check", aircraft = "A320", ata = "72 - Motor", hours = 6.0),
+                    LogEntry(date = today - 1, title = "APU yağ seviyesi kontrolü", work = "Servis panelinden seviye okundu, yağ ikmali yapıldı.", area = "Hat Bakım", aircraft = "B737", registration = "TC-XYZ", ata = "49 - APU", hours = 8.0),
+                    LogEntry(date = today - 2, title = "Boroskop muayenesi", work = "HPC kademelerinde boroskop ile hasar kontrolü izlendi.", area = "C-Check", aircraft = "A320", ata = "72 - Motor", hours = 6.0),
                     LogEntry(date = today - 40, title = "Emniyet ve hangar oryantasyonu", area = "Eğitim", hours = 8.0),
                 ),
             )
@@ -191,26 +190,33 @@ class AppFlowTest {
         rule.onNodeWithText("Liste").performClick()
         waitForText("Kayıtlarda ara")
 
-        assertEquals(2, rule.onAllNodesWithText("Gece vardiyası", useUnmergedTree = true).fetchSemanticsNodes().size)
-
-        // Vardiya filtresi: sadece o vardiyada yapılan işler kalır.
-        rule.onNodeWithText("Sabah · 1").performScrollTo().performClick()
-        rule.waitUntil(5_000) {
-            rule.onAllNodesWithText("Boroskop muayenesi").fetchSemanticsNodes().isEmpty()
-        }
-        rule.onNodeWithText("APU yağ seviyesi kontrolü").performScrollTo().assertIsDisplayed()
-        assertEquals(0, rule.onAllNodesWithText("Ana iniş takımı tekerlek değişimi").fetchSemanticsNodes().size)
-        rule.onNodeWithText("Akşam").performScrollTo().performClick()
-        waitForText("Akşam vardiyasında yapılmış bir iş kaydı yok.")
-        // Takvimden eklenen kayıt son kaydın vardiyasını (Gece) hazır aldı: gecede 3 kayıt.
-        rule.onNodeWithText("Gece · 3").performClick()
-        waitForText("Boroskop muayenesi")
+        // Vardiya takvimi: bugüne gece, yarına sabah gir (seçim kendiliğinden sonraki güne geçer).
+        rule.onNodeWithText("Vardiya").performClick()
+        waitForText("Vardiya girilmedi")
+        rule.onNodeWithText("Gece").performScrollTo().performClick()
+        rule.waitUntil(5_000) { runBlocking { dao.allShifts() }.size == 1 }
+        rule.onNodeWithText("Sabah").performScrollTo().performClick()
+        rule.waitUntil(5_000) { runBlocking { dao.allShifts() }.size == 2 }
+        assertEquals(
+            listOf(ShiftDay(today, "Gece"), ShiftDay(today + 1, "Sabah")),
+            runBlocking { dao.allShifts() },
+        )
+        waitForText("Sıradaki: Yarın · Sabah vardiyası")
+        shot("8-vardiya-takvimi")
+        // Bugünü seç: o vardiyada yapılan işler altta listelenir.
+        rule.onNodeWithContentDescription(com.egepaksoy.interner.data.fullDate(today), substring = true).performClick()
+        waitForText("Gece vardiyasında yapılan işler")
         rule.onNodeWithText("Ana iniş takımı tekerlek değişimi").performScrollTo().assertIsDisplayed()
-        assertEquals(0, rule.onAllNodesWithText("APU yağ seviyesi kontrolü").fetchSemanticsNodes().size)
-        rule.onNodeWithText("Kayıtlarda ara").performScrollTo()
-        shot("9-vardiya-filtresi")
-        rule.onNodeWithText("Tüm vardiyalar").performClick()
-        waitForText("APU yağ seviyesi kontrolü")
+        shot("9-vardiyada-yapilan-isler")
+        // Kayıt formu takvimdeki vardiyayı gösterir.
+        rule.onNodeWithText("Ana iniş takımı tekerlek değişimi").performScrollTo().performClick()
+        waitForText("Vardiya takviminde: Gece vardiyası")
+        rule.onNodeWithContentDescription("Geri").performClick()
+        waitForText("Gece vardiyasında yapılan işler")
+        // Günlükte de kaydın üstünde o günün vardiyası görünür.
+        rule.onNodeWithText("Günlük").performClick()
+        waitForText("Kayıtlarda ara")
+        assertEquals(1, rule.onAllNodesWithText("Gece vardiyası", useUnmergedTree = true).fetchSemanticsNodes().size)
 
         rule.onNodeWithText("Kayıtlarda ara").performTextInput("boroskop")
         rule.waitUntil(5_000) {
@@ -236,7 +242,6 @@ class AppFlowTest {
         waitForText("Kayıtlı gün")
         rule.onNodeWithText("25 gün kaldı", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Toplam kayıt").assertIsDisplayed()
-        rule.onNodeWithText("Vardiyalar").performScrollTo().assertIsDisplayed()
         shot("5-ozet")
     }
 }

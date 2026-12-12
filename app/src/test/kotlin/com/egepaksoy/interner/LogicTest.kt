@@ -5,6 +5,7 @@ import com.egepaksoy.interner.data.BackupData
 import com.egepaksoy.interner.data.Internship
 import com.egepaksoy.interner.data.LogEntry
 import com.egepaksoy.interner.data.Note
+import com.egepaksoy.interner.data.ShiftDay
 import com.egepaksoy.interner.data.computeStats
 import com.egepaksoy.interner.data.dayNumbers
 import com.egepaksoy.interner.data.diaryText
@@ -32,9 +33,6 @@ class LogicTest {
         assertEquals(2, s.days)
         assertEquals(listOf("Hat Bakım" to 2, "Hangar / Üs Bakım" to 1), s.byArea)
         assertEquals(listOf("A320" to 2), s.byAircraft)
-        val withShifts = entries.mapIndexed { i, e -> e.copy(shift = listOf("Gece", "Sabah", "Gece")[i]) }
-        // Vardiyalar sayıya göre değil gün sırasına göre: Sabah, Akşam, Gece.
-        assertEquals(listOf("Sabah" to 1, "Gece" to 2), computeStats(withShifts).byShift)
         assertEquals(mapOf(d1 to 1, d1 + 1 to 2), dayNumbers(entries))
     }
 
@@ -42,10 +40,14 @@ class LogicTest {
     fun backupRoundTripsEverything() {
         val data = BackupData(
             Internship(company = "THY Teknik", department = "Hangar 2", startDate = d1, endDate = null, targetDays = 30),
-            entries.mapIndexed { i, e -> e.copy(id = 0, shift = listOf("Sabah", "Gece", "")[i % 3]) },
+            entries.map { it.copy(id = 0) },
             listOf(Note(title = "Tork", content = "Satır 1\nSatır 2 ğüşiöç", pinned = true, updatedAt = 42)),
+            listOf(ShiftDay(d1, "Gece"), ShiftDay(d1 + 1, "Sabah"), ShiftDay(d1 + 3, "İzin")),
         )
         assertEquals(data, Backup.parse(Backup.toJson(data)))
+        // 1.6 yedeği: vardiya kaydın içinde; takvime taşınmalı.
+        val legacy = """{"format":"interner-backup","entries":[{"date":$d1,"title":"x","shift":"Akşam"},{"date":${d1 + 1},"title":"y"}]}"""
+        assertEquals(listOf(ShiftDay(d1, "Akşam")), Backup.parse(legacy).shifts)
         assertNull(Backup.parse(Backup.toJson(BackupData(null, emptyList(), emptyList()))).internship)
     }
 

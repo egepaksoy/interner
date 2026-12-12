@@ -41,7 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.egepaksoy.interner.data.Internship
 import com.egepaksoy.interner.data.LogEntry
-import com.egepaksoy.interner.data.SHIFTS
+import com.egepaksoy.interner.data.shiftLabel
 import com.egepaksoy.interner.data.TR
 import com.egepaksoy.interner.data.computeStats
 import com.egepaksoy.interner.data.dayNumbers
@@ -72,6 +72,7 @@ fun listPadding(pad: PaddingValues): PaddingValues {
 @Composable
 fun LogScreen(
     entries: List<LogEntry>,
+    shifts: Map<Long, String>,
     internship: Internship?,
     pad: PaddingValues,
     onOpen: (Long) -> Unit,
@@ -87,9 +88,9 @@ fun LogScreen(
             Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
         )
         when (view) {
-            0 -> LogList(entries, internship, inner, onOpen, onInternship)
+            0 -> LogList(entries, shifts, internship, inner, onOpen, onInternship)
             1 -> LogTable(entries, inner, onOpen)
-            else -> LogCalendar(entries, inner, onOpen, onNew)
+            else -> LogCalendar(entries, shifts, inner, onOpen, onNew)
         }
     }
 }
@@ -97,23 +98,21 @@ fun LogScreen(
 @Composable
 private fun LogList(
     entries: List<LogEntry>,
+    shifts: Map<Long, String>,
     internship: Internship?,
     pad: PaddingValues,
     onOpen: (Long) -> Unit,
     onInternship: () -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    // Boş = tüm vardiyalar.
-    var shiftFilter by rememberSaveable { mutableStateOf("") }
     val numbers = remember(entries) { dayNumbers(entries) }
     val stats = remember(entries) { computeStats(entries) }
-    val groups = remember(entries, query, shiftFilter) {
+    val groups = remember(entries, shifts, query) {
         entries
-            .filter { shiftFilter.isEmpty() || it.shift == shiftFilter }
             .filter {
                 matches(
                     query, it.title, it.work, it.learned, it.area, it.aircraft,
-                    it.ata, it.shift,
+                    it.ata, shifts[it.date].orEmpty(),
                 )
             }
             .groupBy { YearMonth.from(LocalDate.ofEpochDay(it.date)) }
@@ -137,17 +136,9 @@ private fun LogList(
             item(key = "search") {
                 SearchField(query, { query = it }, "Kayıtlarda ara", Modifier.padding(top = 4.dp))
             }
-            item(key = "shifts") {
-                ShiftFilter(shiftFilter, stats.byShift.toMap()) { shiftFilter = it }
-            }
             if (groups.isEmpty()) {
                 item(key = "none") {
-                    val reason = when {
-                        query.isBlank() -> "$shiftFilter vardiyasında yapılmış bir iş kaydı yok."
-                        shiftFilter.isEmpty() -> "\"$query\" ile eşleşen kayıt bulunamadı."
-                        else -> "$shiftFilter vardiyasında \"$query\" ile eşleşen kayıt bulunamadı."
-                    }
-                    EmptyState(Icons.Default.Search, "Sonuç yok", reason)
+                    EmptyState(Icons.Default.Search, "Sonuç yok", "\"$query\" ile eşleşen kayıt bulunamadı.")
                 }
             }
             groups.forEach { (month, list) ->
@@ -169,42 +160,17 @@ private fun LogList(
                     }
                 }
                 items(list, key = { it.id }) { entry ->
-                    EntryCard(entry, numbers[entry.date] ?: 0) { onOpen(entry.id) }
+                    EntryCard(entry, numbers[entry.date] ?: 0, shifts[entry.date]) { onOpen(entry.id) }
                 }
             }
         }
     }
 }
 
-/** "Tüm vardiyalar / Sabah / Akşam / Gece" seçimi; her seçenekte o vardiyadaki kayıt sayısı yazar. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ShiftFilter(selected: String, counts: Map<String, Int>, onSelect: (String) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(
-            selected = selected.isEmpty(),
-            onClick = { onSelect("") },
-            label = { Text("Tüm vardiyalar") },
-        )
-        SHIFTS.forEach { shift ->
-            val color = shiftColor(shift)
-            val count = counts[shift] ?: 0
-            FilterChip(
-                selected = selected == shift,
-                onClick = { onSelect(if (selected == shift) "" else shift) },
-                label = { Text(if (count > 0) "$shift · $count" else shift) },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = color.copy(alpha = 0.16f),
-                    selectedLabelColor = color,
-                ),
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun EntryCard(entry: LogEntry, dayNumber: Int, onClick: () -> Unit) {
+/** @param shift vardiya takviminde o güne girilmiş vardiya (varsa) */
+internal fun EntryCard(entry: LogEntry, dayNumber: Int, shift: String? = null, onClick: () -> Unit) {
     val date = LocalDate.ofEpochDay(entry.date)
     val accent = areaColor(entry.area)
     AppCard(modifier = Modifier.fillMaxWidth(), onClick = onClick) {
@@ -267,9 +233,9 @@ internal fun EntryCard(entry: LogEntry, dayNumber: Int, onClick: () -> Unit) {
                         MaterialTheme.colorScheme.tertiaryContainer,
                         MaterialTheme.colorScheme.onTertiaryContainer,
                     )
-                    if (entry.shift.isNotBlank()) {
-                        val color = shiftColor(entry.shift)
-                        Pill("${entry.shift} vardiyası", color.copy(alpha = 0.14f), color)
+                    if (!shift.isNullOrBlank()) {
+                        val color = shiftColor(shift)
+                        Pill(shiftLabel(shift), color.copy(alpha = 0.14f), color)
                     }
                     if (entry.area.isNotBlank()) Pill(entry.area, accent.copy(alpha = 0.14f), accent)
                     if (entry.aircraft.isNotBlank()) Pill(entry.aircraft)

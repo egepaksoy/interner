@@ -8,6 +8,8 @@ import com.egepaksoy.interner.data.BackupData
 import com.egepaksoy.interner.data.Internship
 import com.egepaksoy.interner.data.LogEntry
 import com.egepaksoy.interner.data.Note
+import com.egepaksoy.interner.data.ShiftDay
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -18,6 +20,15 @@ class AppViewModel(private val dao: AppDao) : ViewModel() {
     val entries = dao.entries().stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val notes = dao.notes().stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val internship = dao.internship().stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Vardiya takvimi: tarih → vardiya. `null` = henüz yüklenmedi. */
+    val shifts = dao.shifts().map { list -> list.associate { it.date to it.type } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** [type] boşsa o günün vardiyası silinir. */
+    fun setShift(date: Long, type: String) = viewModelScope.launch {
+        if (type.isBlank()) dao.deleteShift(date) else dao.upsert(ShiftDay(date, type))
+    }
 
     suspend fun entry(id: Long): LogEntry? = dao.entry(id)
 
@@ -60,7 +71,7 @@ class AppViewModel(private val dao: AppDao) : ViewModel() {
     }
 
     suspend fun backupJson(): String =
-        Backup.toJson(BackupData(dao.currentInternship(), dao.allEntries(), dao.allNotes()))
+        Backup.toJson(BackupData(dao.currentInternship(), dao.allEntries(), dao.allNotes(), dao.allShifts()))
 
     /** @return geri yüklenen günlük kaydı ve not sayısı */
     suspend fun restore(json: String): Pair<Int, Int> {
