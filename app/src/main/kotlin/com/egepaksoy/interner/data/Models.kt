@@ -1,5 +1,6 @@
 package com.egepaksoy.interner.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -22,6 +23,9 @@ data class LogEntry(
     val reference: String = "",
     val hours: Double = 0.0,
     val supervisor: String = "",
+    /** Sabah / Akşam / Gece ya da boş (vardiya seçilmemiş). Veritabanı sürüm 2'de eklendi. */
+    @ColumnInfo(defaultValue = "")
+    val shift: String = "",
     val createdAt: Long = 0,
     val updatedAt: Long = 0,
 )
@@ -54,6 +58,8 @@ val WORK_AREAS = listOf(
     "Takımhane",
     "Eğitim",
 )
+
+val SHIFTS = listOf("Sabah", "Akşam", "Gece")
 
 val AIRCRAFT_TYPES = listOf("A320", "A321", "B737")
 

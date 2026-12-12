@@ -51,11 +51,13 @@ import androidx.compose.ui.unit.dp
 import com.egepaksoy.interner.data.AIRCRAFT_TYPES
 import com.egepaksoy.interner.data.ATA_CHAPTERS
 import com.egepaksoy.interner.data.LogEntry
+import com.egepaksoy.interner.data.SHIFTS
 import com.egepaksoy.interner.data.WORK_AREAS
 import com.egepaksoy.interner.data.fullDate
 import com.egepaksoy.interner.data.normalizeAircraft
 import com.egepaksoy.interner.data.searchAtaChapters
 import com.egepaksoy.interner.ui.theme.areaColor
+import com.egepaksoy.interner.ui.theme.shiftColor
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -68,6 +70,7 @@ fun EntryEditScreen(vm: AppViewModel, id: Long, initialDate: Long?, onBack: () -
     var work by rememberSaveable { mutableStateOf("") }
     var learned by rememberSaveable { mutableStateOf("") }
     var area by rememberSaveable { mutableStateOf("") }
+    var shift by rememberSaveable { mutableStateOf("") }
     var aircraft by rememberSaveable { mutableStateOf("") }
     var ata by rememberSaveable { mutableStateOf("") }
 
@@ -85,6 +88,7 @@ fun EntryEditScreen(vm: AppViewModel, id: Long, initialDate: Long?, onBack: () -
                 work = it.work
                 learned = it.learned
                 area = it.area
+                shift = it.shift
                 aircraft = normalizeAircraft(it.aircraft)
                 ata = it.ata
             }
@@ -92,6 +96,7 @@ fun EntryEditScreen(vm: AppViewModel, id: Long, initialDate: Long?, onBack: () -
             // Yeni kayıtta genelde değişmeyen alanları son kayıttan al.
             vm.latestEntry()?.let {
                 area = it.area
+                shift = it.shift
                 // Listede olmayan eski bir değeri yeni kayda taşıma.
                 aircraft = normalizeAircraft(it.aircraft).takeIf { a -> a in AIRCRAFT_TYPES }.orEmpty()
             }
@@ -114,6 +119,7 @@ fun EntryEditScreen(vm: AppViewModel, id: Long, initialDate: Long?, onBack: () -
                 work = work.trim(),
                 learned = learned.trim(),
                 area = area,
+                shift = shift,
                 aircraft = aircraft,
                 ata = ata.trim(),
                 createdAt = createdAt,
@@ -199,6 +205,22 @@ fun EntryEditScreen(vm: AppViewModel, id: Long, initialDate: Long?, onBack: () -
                 label = { Text("Öğrendiklerim / notlar") },
                 keyboardOptions = sentences,
             )
+
+            SectionTitle("Vardiya", Modifier.padding(top = 4.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SHIFTS.forEach { option ->
+                    val color = shiftColor(option)
+                    FilterChip(
+                        selected = shift == option,
+                        onClick = { shift = if (shift == option) "" else option; dirty = true },
+                        label = { Text(option) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = color.copy(alpha = 0.16f),
+                            selectedLabelColor = color,
+                        ),
+                    )
+                }
+            }
 
             SectionTitle("Çalışma alanı", Modifier.padding(top = 4.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

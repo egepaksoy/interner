@@ -107,6 +107,20 @@ fun areaColor(area: String): Color {
     return if (isSystemInDarkTheme()) pair.second else pair.first
 }
 
+/** Vardiya → (açık temadaki renk, koyu temadaki renk). */
+private val ShiftColors = mapOf(
+    "Sabah" to (Color(0xFFB26A00) to Color(0xFFFFC069)),
+    "Akşam" to (Color(0xFFC2410C) to Color(0xFFFDBA74)),
+    "Gece" to (Color(0xFF3F3DA8) to Color(0xFFB4B2FF)),
+)
+
+/** Bir vardiyanın vurgu rengi; tanınmayan değerler gri olur. */
+@Composable
+fun shiftColor(shift: String): Color {
+    val pair = ShiftColors[shift] ?: OtherArea
+    return if (isSystemInDarkTheme()) pair.second else pair.first
+}
+
 @Composable
 fun InternerTheme(content: @Composable () -> Unit) {
     MaterialTheme(

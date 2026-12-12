@@ -1,10 +1,14 @@
 package com.egepaksoy.interner.data
 
+import android.content.Context
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
@@ -94,9 +98,23 @@ interface AppDao {
 
 @Database(
     entities = [LogEntry::class, Note::class, Internship::class],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dao(): AppDao
+
+    companion object {
+        /** Sürüm 2: kayıtlara vardiya alanı eklendi; mevcut kayıtlar vardiyasız kalır. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `entries` ADD COLUMN `shift` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        fun build(context: Context): AppDatabase =
+            Room.databaseBuilder(context, AppDatabase::class.java, "interner.db")
+                .addMigrations(MIGRATION_1_2)
+                .build()
+    }
 }

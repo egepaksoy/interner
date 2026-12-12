@@ -19,6 +19,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,10 +41,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.egepaksoy.interner.data.Internship
 import com.egepaksoy.interner.data.LogEntry
+import com.egepaksoy.interner.data.SHIFTS
 import com.egepaksoy.interner.data.TR
 import com.egepaksoy.interner.data.computeStats
 import com.egepaksoy.interner.data.dayNumbers
 import com.egepaksoy.interner.ui.theme.areaColor
+import com.egepaksoy.interner.ui.theme.shiftColor
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -99,14 +103,17 @@ private fun LogList(
     onInternship: () -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
+    // Boş = tüm vardiyalar.
+    var shiftFilter by rememberSaveable { mutableStateOf("") }
     val numbers = remember(entries) { dayNumbers(entries) }
     val stats = remember(entries) { computeStats(entries) }
-    val groups = remember(entries, query) {
+    val groups = remember(entries, query, shiftFilter) {
         entries
+            .filter { shiftFilter.isEmpty() || it.shift == shiftFilter }
             .filter {
                 matches(
                     query, it.title, it.work, it.learned, it.area, it.aircraft,
-                    it.ata,
+                    it.ata, it.shift,
                 )
             }
             .groupBy { YearMonth.from(LocalDate.ofEpochDay(it.date)) }
@@ -130,9 +137,17 @@ private fun LogList(
             item(key = "search") {
                 SearchField(query, { query = it }, "Kayıtlarda ara", Modifier.padding(top = 4.dp))
             }
+            item(key = "shifts") {
+                ShiftFilter(shiftFilter, stats.byShift.toMap()) { shiftFilter = it }
+            }
             if (groups.isEmpty()) {
                 item(key = "none") {
-                    EmptyState(Icons.Default.Search, "Sonuç yok", "\"$query\" ile eşleşen kayıt bulunamadı.")
+                    val reason = when {
+                        query.isBlank() -> "$shiftFilter vardiyasında yapılmış bir iş kaydı yok."
+                        shiftFilter.isEmpty() -> "\"$query\" ile eşleşen kayıt bulunamadı."
+                        else -> "$shiftFilter vardiyasında \"$query\" ile eşleşen kayıt bulunamadı."
+                    }
+                    EmptyState(Icons.Default.Search, "Sonuç yok", reason)
                 }
             }
             groups.forEach { (month, list) ->
@@ -157,6 +172,32 @@ private fun LogList(
                     EntryCard(entry, numbers[entry.date] ?: 0) { onOpen(entry.id) }
                 }
             }
+        }
+    }
+}
+
+/** "Tüm vardiyalar / Sabah / Akşam / Gece" seçimi; her seçenekte o vardiyadaki kayıt sayısı yazar. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ShiftFilter(selected: String, counts: Map<String, Int>, onSelect: (String) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(
+            selected = selected.isEmpty(),
+            onClick = { onSelect("") },
+            label = { Text("Tüm vardiyalar") },
+        )
+        SHIFTS.forEach { shift ->
+            val color = shiftColor(shift)
+            val count = counts[shift] ?: 0
+            FilterChip(
+                selected = selected == shift,
+                onClick = { onSelect(if (selected == shift) "" else shift) },
+                label = { Text(if (count > 0) "$shift · $count" else shift) },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = color.copy(alpha = 0.16f),
+                    selectedLabelColor = color,
+                ),
+            )
         }
     }
 }
@@ -226,6 +267,10 @@ internal fun EntryCard(entry: LogEntry, dayNumber: Int, onClick: () -> Unit) {
                         MaterialTheme.colorScheme.tertiaryContainer,
                         MaterialTheme.colorScheme.onTertiaryContainer,
                     )
+                    if (entry.shift.isNotBlank()) {
+                        val color = shiftColor(entry.shift)
+                        Pill("${entry.shift} vardiyası", color.copy(alpha = 0.14f), color)
+                    }
                     if (entry.area.isNotBlank()) Pill(entry.area, accent.copy(alpha = 0.14f), accent)
                     if (entry.aircraft.isNotBlank()) Pill(entry.aircraft)
                     if (entry.ata.isNotBlank()) Pill("ATA ${entry.ata.substringBefore(" -")}")

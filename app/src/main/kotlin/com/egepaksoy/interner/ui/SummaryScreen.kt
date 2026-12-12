@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import com.egepaksoy.interner.ui.theme.areaColor
+import com.egepaksoy.interner.ui.theme.shiftColor
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -110,6 +111,7 @@ fun SummaryScreen(
             StatTile("Uçak tipi", stats.byAircraft.size.toString(), Modifier.weight(1f))
         }
 
+        Breakdown("Vardiyalar", stats.byShift) { shiftColor(it) }
         Breakdown("Çalışma alanları", stats.byArea) { areaColor(it) }
         Breakdown("Uçak tipleri", stats.byAircraft) { MaterialTheme.colorScheme.primary }
         Breakdown("ATA bölümleri", stats.byAta) { MaterialTheme.colorScheme.primary }

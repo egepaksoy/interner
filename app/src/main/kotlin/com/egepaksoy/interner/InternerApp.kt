@@ -1,7 +1,6 @@
 package com.egepaksoy.interner
 
 import android.app.Application
-import androidx.room.Room
 import com.egepaksoy.interner.data.AppDatabase
 import com.egepaksoy.interner.widget.Widgets
 import kotlinx.coroutines.CoroutineScope
@@ -13,7 +12,7 @@ import kotlinx.coroutines.launch
 
 class InternerApp : Application() {
     val db: AppDatabase by lazy {
-        Room.databaseBuilder(this, AppDatabase::class.java, "interner.db").build()
+        AppDatabase.build(this)
     }
 
     override fun onCreate() {

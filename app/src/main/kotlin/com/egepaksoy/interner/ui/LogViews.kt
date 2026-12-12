@@ -67,6 +67,7 @@ private val columns = listOf(
     Column("Tarih", 116.dp) { e, _ -> LocalDate.ofEpochDay(e.date).format(tableDateFmt) },
     Column("Başlık", 180.dp) { e, _ -> e.title },
     Column("Yapılan işler", 260.dp) { e, _ -> e.work },
+    Column("Vardiya", 76.dp) { e, _ -> e.shift },
     Column("Alan", 140.dp) { e, _ -> e.area },
     Column("Uçak", 70.dp) { e, _ -> e.aircraft },
     Column("ATA", 56.dp) { e, _ -> e.ata.substringBefore(" -") },

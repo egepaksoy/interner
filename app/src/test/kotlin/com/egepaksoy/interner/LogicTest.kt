@@ -32,6 +32,9 @@ class LogicTest {
         assertEquals(2, s.days)
         assertEquals(listOf("Hat Bakım" to 2, "Hangar / Üs Bakım" to 1), s.byArea)
         assertEquals(listOf("A320" to 2), s.byAircraft)
+        val withShifts = entries.mapIndexed { i, e -> e.copy(shift = listOf("Gece", "Sabah", "Gece")[i]) }
+        // Vardiyalar sayıya göre değil gün sırasına göre: Sabah, Akşam, Gece.
+        assertEquals(listOf("Sabah" to 1, "Gece" to 2), computeStats(withShifts).byShift)
         assertEquals(mapOf(d1 to 1, d1 + 1 to 2), dayNumbers(entries))
     }
 
@@ -39,7 +42,7 @@ class LogicTest {
     fun backupRoundTripsEverything() {
         val data = BackupData(
             Internship(company = "THY Teknik", department = "Hangar 2", startDate = d1, endDate = null, targetDays = 30),
-            entries.map { it.copy(id = 0) },
+            entries.mapIndexed { i, e -> e.copy(id = 0, shift = listOf("Sabah", "Gece", "")[i % 3]) },
             listOf(Note(title = "Tork", content = "Satır 1\nSatır 2 ğüşiöç", pinned = true, updatedAt = 42)),
         )
         assertEquals(data, Backup.parse(Backup.toJson(data)))
@@ -70,7 +73,7 @@ class LogicTest {
     @Test
     fun xlsxExportIsAValidWorkbook() {
         val file = java.io.File("build/test-export.xlsx").apply { parentFile.mkdirs() }
-        val tricky = entries + LogEntry(id = 9, date = d1 + 2, title = "A & B <test> \u0001", work = "satır1\nsatır2")
+        val tricky = entries.map { it.copy(shift = "Gece") } + LogEntry(id = 9, date = d1 + 2, title = "A & B <test> \u0001", work = "satır1\nsatır2")
         file.outputStream().use {
             com.egepaksoy.interner.data.writeDiaryXlsx(it, tricky, listOf(Note(title = "Tork", content = "değer")))
         }
@@ -87,6 +90,15 @@ class LogicTest {
         parts.values.forEach { builder.parse(it.byteInputStream()) }
         val sheet = parts.getValue("xl/worksheets/sheet1.xml")
         assertTrue(sheet.contains("A &amp; B &lt;test&gt; </t>"))
+        // Excel çıktısı vardiya eklenmeden önceki haliyle aynı kalmalı: aynı sütunlar, vardiya yok.
+        val headers = Regex("<row r=\"1\">(.*?)</row>").find(sheet)!!.groupValues[1]
+            .let { row -> Regex("<t xml:space=\"preserve\">(.*?)</t>").findAll(row).map { it.groupValues[1] }.toList() }
+        assertEquals(
+            listOf("Gün", "Tarih", "Haftanın günü", "Başlık", "Yapılan işler", "Öğrendiklerim / notlar",
+                "Çalışma alanı", "Uçak tipi", "ATA bölümü"),
+            headers,
+        )
+        assertFalse(sheet.contains("Vardiya") || sheet.contains("Gece"))
         // 9 Kasım 2026 = Excel 46335
         assertTrue(sheet.contains("<c r=\"B2\" s=\"3\"><v>46335</v></c>"))
         assertTrue(sheet.contains("<c r=\"H4\" t=\"inlineStr\" s=\"2\"><is><t xml:space=\"preserve\">a320</t></is></c>"))

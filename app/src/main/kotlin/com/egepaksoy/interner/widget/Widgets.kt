@@ -203,6 +203,7 @@ class LastEntryWidget : BaseWidget() {
             setTextViewText(R.id.last_title, heading.ifBlank { "Başlıksız kayıt" })
             setTextViewText(R.id.last_work, if (entry.title.isBlank()) "" else entry.work)
             val meta = listOf(
+                entry.shift.takeIf { it.isNotBlank() }?.let { "$it vardiyası" }.orEmpty(),
                 entry.area,
                 entry.aircraft,
             ).filter { it.isNotBlank() }.joinToString(" · ")
